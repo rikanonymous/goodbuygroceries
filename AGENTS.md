@@ -12,12 +12,13 @@ Welcome! When someone clones this repository on **macOS, Linux, or Windows** and
 .
 ├── AGENTS.md          # Setup runbook, MCP rules, & secret hygiene (this file)
 ├── GEMINI.md          # Imports @AGENTS.md for Gemini CLI auto-discovery
-├── rules.md           # Recipe templates, metric/bullet rules, & store/MCP rules
+├── rules.md           # Recipe templates, metric/bullet rules, & 3-way MCP load balancing
 ├── favorites.md       # Index page linking to favorite recipes in recipes/
+├── personal-deals.md  # Optional local Mijn Bonus Box / Mijn PLUS overrides (gitignored)
 ├── recipes/           # Individual metric recipe Markdown files (kebab-case.md)
-├── .env.template      # Safe template of environment variables & token paths
+├── .env.template      # Safe template of environment variables & optional token paths
 ├── .env               # Local-only config & secrets (gitignored — NEVER commit)
-└── .gitignore         # Excludes .env, *tokens*.json, mcp_config.json, & local files
+└── .gitignore         # Excludes .env, *tokens*.json, personal-deals.md, mcp_config.json
 ```
 
 ---
@@ -31,21 +32,22 @@ Run read-only environment checks before changing anything:
 1. **Detect OS**:
    - macOS / Linux: `uname -s` (`Darwin` or `Linux`)
    - Windows (PowerShell): `$PSVersionTable.OS` or `[System.Environment]::OSVersion`
-2. **Check Node.js & npm versions**:
-   - Run `node -v` and `npm -v`.
-   - **Requirement:** `node` must be **v24 or higher** (required by `albert-heijn-mcp` and `mcp-remote`). If missing or `< 24`, help the user install Node.js ≥ 24 LTS first.
+2. **Check Node.js, npm, Python, & Docker**:
+   - Run `node -v` and `npm -v`. **Node.js ≥ 24** is required (`mcp-remote`, `open-supermarkets`, optional `albert-heijn-mcp`).
+   - Run `python3 --version` (or `py -3 --version` on Windows). **Python ≥ 3.10** is required if running `nl-supermarkt-mcp` locally without Docker.
+   - Run `docker info` to check whether Docker Desktop / Docker Engine is installed and running (recommended for `nl-supermarkt-mcp` + its PostgreSQL database).
 3. **Resolve real binary & global package paths** *(never hardcode `/opt/homebrew/...` or `/usr/local/...`)*:
-   - macOS / Linux: `which node` (or `command -v node`) and `npm root -g`
-   - Windows (PowerShell): `(Get-Command node).Source` and `npm root -g`
+   - macOS / Linux: `command -v node`, `npm root -g`, `command -v python3`
+   - Windows (PowerShell): `(Get-Command node).Source`, `npm root -g`, `(Get-Command python).Source`
 4. **Inspect MCP client configuration**:
    - **Antigravity**: `~/.gemini/config/mcp_config.json` (Windows: `%USERPROFILE%\.gemini\config\mcp_config.json`)
    - **Gemini CLI**: `~/.gemini/settings.json` (`"mcpServers"` object; Windows: `%USERPROFILE%\.gemini\settings.json`)
    - Note: A terminal sandbox may block shell access to `~/.gemini/`. If so, use file tools if permitted or ask the user to view/edit their MCP config directly.
-   - Check which MCP servers already exist (`besparro`, `ah-account-1`, `ah-account-2`, `jumbo`, or others) and whether their configured paths match the resolved `node` and `npm root -g` paths.
+   - Check which servers already exist (`nl-supermarkt`, `open-supermarkets`, `besparro`, optional `ah-account-*` / `jumbo`) and whether their configured paths match the resolved binaries.
 5. **Check `.env` vs `.env.template`**:
-   - Check whether `.env` exists and which variable names are present—**never print or paste secret values** (such as `JUMBO_REFRESH_TOKEN`) into chat.
+   - Check whether `.env` exists and which variable names are present—**never print or paste secret values** (such as `JUMBO_REFRESH_TOKEN` or `DB_PASSWORD`) into chat.
 6. **Verify `.gitignore`**:
-   - Confirm `.gitignore` excludes `.env`, `.env.*` (while allowing `!.env.template`), `*tokens*.json`, `tokens*.json.lock`, and `mcp_config.json`.
+   - Confirm `.gitignore` excludes `.env`, `.env.*` (while allowing `!.env.template`), `*tokens*.json`, `tokens*.json.lock`, `personal-deals.md`, and `mcp_config.json`.
 
 ---
 
@@ -59,158 +61,167 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
      `albert-heijn`, `plus`, `jumbo`, `lidl`, `aldi`, `dirk`, `hoogvliet`, `vomar`, `dekamarkt`, `poiesz`, `spar`, `coop`, `ekoplaza`, `picnic`.
 2. **Joybuy for specialty pantry items**:
    - Should **Joybuy** (`INCLUDE_JOYBUY="true"` / `"false"`) be included as a store option for shelf-stable and specialty pantry items (sauces, spices, rice wines, rock sugar, oils, dry goods)?
-3. **Personal Albert Heijn Bonus accounts (`albert-heijn-mcp`)**:
-   - Do they want **0, 1, or 2** personal AH accounts configured (`ah-account-1`, plus optional `ah-account-2` for a household partner's Bonus card and Mijn Bonus Box)?
-4. **Optional personal Jumbo MCP (`Robert-SD/jumbo-mcp`)**:
-   - Besparro already provides public Jumbo prices, promos, and cart links. Ask if they also want personal Jumbo integration (Jumbo Extra's points, digital receipts/*kassabonnen*, Jumbo lists).
-5. **Pantry basics in stock**:
+3. **MCP servers to configure**:
+   - **Non-account public servers (recommended, zero ToS risk)**:
+     - **`nl-supermarkt`** (`Samvox1/nl-supermarkt-mcp`): Primary bulk/discovery server with no rate limit (12+ NL supermarkets & drogisterijen, weekly folders, price history, route planning). Ask whether they want Docker Compose (recommended) or local Python venv + PostgreSQL.
+     - **`open-supermarkets`** (`abracadabra50/open-supermarkets`): Fast secondary cross-check + anonymous Albert Heijn CLI lookup (`supermarket search --provider ah --json`).
+     - **`besparro`**: Final batched `price_text_list`, `optimize_basket`, and AH/Jumbo `get_cart_links`.
+   - **Optional personal-account servers (ToS note)**:
+     - Unofficial account-authenticated integrations (`albert-heijn-mcp` for 1–2 AH accounts, `Robert-SD/jumbo-mcp` for Jumbo) may conflict with retailer Terms of Service. Mention this clearly and offer gitignored **`personal-deals.md`** (user-pasted / browser-checked *Mijn Bonus Box* & *Mijn PLUS* offers) as the zero-risk alternative. Only configure account MCPs if the user explicitly asks for them.
+4. **Pantry basics in stock**:
    - Which pantry basics do they usually keep on hand (e.g., neutral oil, olive oil, soy sauce, salt, black pepper, rice, flour, garlic, onions) so future hauls avoid redundant purchases?
 
 ---
 
 ### Step 3: Install & Configure
 
-1. **Install missing global npm packages** (skip any package already installed under `npm root -g`):
-   - **Besparro remote proxy (required):**
+1. **Install chosen npm packages** (skip any already installed under `npm root -g`):
+   - **Besparro remote proxy & `nl-supermarkt` SSE bridge:**
      ```bash
      npm install -g mcp-remote
      ```
-   - **Albert Heijn MCP (only if 1 or 2 AH accounts were requested):**
+   - **Open Supermarkets (MCP + `supermarket` CLI):**
+     ```bash
+     npm install -g open-supermarkets
+     ```
+   - **Optional Albert Heijn MCP (only if explicitly requested):**
      ```bash
      npm install -g albert-heijn-mcp
      ```
-   - **Optional Jumbo MCP (only if requested; requires Node.js ≥ 20 & git):**
+   - Verify entrypoints exist before writing config: `<RESOLVED_NPM_ROOT_G>/mcp-remote/dist/proxy.js` and `<RESOLVED_NPM_ROOT_G>/open-supermarkets/dist/mcp-server.js`.
+
+2. **Install `Samvox1/nl-supermarkt-mcp`**:
+   - Clone into `~/.local/share/nl-supermarkt-mcp` (Windows: `%USERPROFILE%\.local\share\nl-supermarkt-mcp`):
      - macOS / Linux:
        ```bash
-       git clone https://github.com/Robert-SD/jumbo-mcp.git "$HOME/.local/share/jumbo-mcp"
-       cd "$HOME/.local/share/jumbo-mcp" && npm install && npm run build
+       git clone https://github.com/Samvox1/nl-supermarkt-mcp.git "$HOME/.local/share/nl-supermarkt-mcp"
        ```
      - Windows (PowerShell):
        ```powershell
-       git clone https://github.com/Robert-SD/jumbo-mcp.git "$env:USERPROFILE\.local\share\jumbo-mcp"
-       cd "$env:USERPROFILE\.local\share\jumbo-mcp"; npm install; npm run build
+       git clone https://github.com/Samvox1/nl-supermarkt-mcp.git "$env:USERPROFILE\.local\share\nl-supermarkt-mcp"
        ```
-   - Verify the installed entrypoints exist before writing config: `<RESOLVED_NPM_ROOT_G>/mcp-remote/dist/proxy.js` and (if installed) `<RESOLVED_NPM_ROOT_G>/albert-heijn-mcp/dist/index.js`.
+   - **Option A — With Docker running (recommended)**:
+     ```bash
+     cd ~/.local/share/nl-supermarkt-mcp
+     docker compose up -d
+     ```
+     Configure `"nl-supermarkt"` via `mcp-remote` pointing to `http://localhost:8000/sse --allow-http`.
+   - **Option B — Without Docker (local Python ≥ 3.10 venv + stdio)**:
+     - Create a venv and install runtime packages:
+       - macOS / Linux:
+         ```bash
+         cd ~/.local/share/nl-supermarkt-mcp
+         python3 -m venv venv
+         ./venv/bin/pip install "mcp>=1.0.0,<2.0.0" httpx psycopg2-binary requests uvicorn starlette sse-starlette
+         ```
+       - Windows (PowerShell):
+         ```powershell
+         cd "$env:USERPROFILE\.local\share\nl-supermarkt-mcp"
+         python -m venv venv
+         .\venv\Scripts\pip.exe install "mcp>=1.0.0,<2.0.0" httpx psycopg2-binary requests uvicorn starlette sse-starlette
+         ```
+     - Note: `nl-supermarkt-mcp` queries PostgreSQL (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`). Without Docker, install/start local PostgreSQL (e.g., `brew install postgresql@15` on macOS), create `supermarkt_db`, load `docker/init.sql`, and set `DB_*` env vars in MCP config.
+     - Configure `"nl-supermarkt"` via stdio using `<RESOLVED_VENV_PYTHON>` with `["-m", "src.server"]` and `PYTHONPATH` set to `<RESOLVED_NL_SUPERMARKT_DIR>`.
 
-2. **Create or update `.env` safely**:
+3. **Create or update `.env` safely**:
    - If `.env` does not exist yet, copy `.env.template` to `.env`. **Never overwrite an existing `.env` or delete existing secrets.**
    - Set `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS` from Step 2.
-   - Set `AH_ACCOUNT_1_TOKENS_PATH` (and `AH_ACCOUNT_2_TOKENS_PATH` if 2 accounts) using the OS-appropriate default path:
-     - **macOS:** `$HOME/Library/Application Support/albert-heijn-mcp/tokens-account-<N>.json`
-     - **Linux:** `$HOME/.config/albert-heijn-mcp/tokens-account-<N>.json`
-     - **Windows:** `%APPDATA%\albert-heijn-mcp\tokens-account-<N>.json`
+   - Only add `AH_ACCOUNT_*_TOKENS_PATH` or `JUMBO_REFRESH_TOKEN` if the user explicitly requested personal-account MCPs.
 
-3. **Update MCP config using resolved OS paths**:
-   - Update the user's client config (create parent directories and `{"mcpServers": {}}` if the file does not exist yet, while preserving any unrelated existing servers):
-     - **Antigravity**: `~/.gemini/config/mcp_config.json` (Windows: `%USERPROFILE%\.gemini\config\mcp_config.json`)
-     - **Gemini CLI**: `~/.gemini/settings.json` (merge under `"mcpServers"`, or use `gemini mcp add`)
-   - Use **resolved absolute paths** from Step 1 (expand `$HOME`, `%USERPROFILE%`, `%APPDATA%`, and `npm root -g`—do not leave shell variables or `/opt/homebrew/...` placeholders inside JSON). On Windows, use forward slashes (`C:/...`) or escaped backslashes (`C:\\...`) so JSON stays valid.
-   - Only add `"ah-account-1"` if ≥ 1 AH account was requested, `"ah-account-2"` if 2 AH accounts were requested, and `"jumbo"` if personal Jumbo MCP was requested.
-   - If sandbox restrictions block writing outside the workspace, print the exact ready-to-paste JSON block with resolved paths and guide the user to save it via **Additional Options `...` > MCP Servers** (or their editor).
+4. **Update MCP config using resolved OS paths**:
+   - Update `~/.gemini/config/mcp_config.json` (Windows: `%USERPROFILE%\.gemini\config\mcp_config.json`) or Gemini CLI `~/.gemini/settings.json`, preserving unrelated existing servers.
+   - Use **resolved absolute paths** from Step 1 (no `$HOME` or `/opt/homebrew/...` placeholders inside JSON; on Windows use forward slashes or escaped backslashes).
+   - If sandbox restrictions block writing outside the workspace, print the exact ready-to-paste JSON block with resolved paths and guide the user to save it via **Additional Options `...` > MCP Servers**.
 
    Reference `mcpServers` structure (replace `<RESOLVED_...>` with actual paths from Step 1):
 
    ```json
    {
      "mcpServers": {
+       "nl-supermarkt": {
+         "command": "<RESOLVED_VENV_PYTHON>",
+         "args": ["-m", "src.server"],
+         "env": {
+           "PYTHONPATH": "<RESOLVED_NL_SUPERMARKT_DIR>",
+           "DB_HOST": "127.0.0.1",
+           "DB_PORT": "5433",
+           "DB_NAME": "supermarkt_db",
+           "DB_USER": "postgres",
+           "DB_PASSWORD": ""
+         }
+       },
+       "open-supermarkets": {
+         "command": "<RESOLVED_NODE_BIN>",
+         "args": [
+           "<RESOLVED_NPM_ROOT_G>/open-supermarkets/dist/mcp-server.js"
+         ]
+       },
        "besparro": {
          "command": "<RESOLVED_NODE_BIN>",
          "args": [
            "<RESOLVED_NPM_ROOT_G>/mcp-remote/dist/proxy.js",
            "https://api.besparro.com/mcp"
          ]
-       },
-       "ah-account-1": {
-         "command": "<RESOLVED_NODE_BIN>",
-         "args": [
-           "<RESOLVED_NPM_ROOT_G>/albert-heijn-mcp/dist/index.js"
-         ],
-         "env": {
-           "AH_TOKENS_PATH": "<RESOLVED_TOKENS_DIR>/tokens-account-1.json"
-         }
-       },
-       "ah-account-2": {
-         "command": "<RESOLVED_NODE_BIN>",
-         "args": [
-           "<RESOLVED_NPM_ROOT_G>/albert-heijn-mcp/dist/index.js"
-         ],
-         "env": {
-           "AH_TOKENS_PATH": "<RESOLVED_TOKENS_DIR>/tokens-account-2.json"
-         }
-       },
-       "jumbo": {
-         "command": "<RESOLVED_NODE_BIN>",
-         "args": [
-           "<RESOLVED_JUMBO_MCP_DIR>/dist/index.js"
-         ],
-         "env": {
-           "JUMBO_REFRESH_TOKEN": "<YOUR_JUMBO_REFRESH_TOKEN>"
-         }
        }
      }
    }
    ```
+   *(If using `nl-supermarkt` with Docker Compose SSE instead of local stdio, use `"command": "<RESOLVED_NODE_BIN>"`, `"args": ["<RESOLVED_NPM_ROOT_G>/mcp-remote/dist/proxy.js", "http://localhost:8000/sse", "--allow-http"]`.)*
 
 ---
 
-### Step 4: Reload MCP Servers & Log In
+### Step 4: Reload MCP Servers, Sync Data & Authenticate
 
-1. **Reload MCP servers**: Remind the user to reload MCP servers in Antigravity (**Additional Options `...` > MCP Servers**) or start a new chat / Gemini CLI session so the new config entries load.
-2. **One-time logins** *(interactive—have the user run these in their own terminal rather than running them inside a non-interactive tool call)*:
-   - **Besparro**: Sign in via the OAuth/browser prompt on the first Besparro MCP call and set preferred local stores in their Besparro account to match `PREFERRED_STORES`.
-   - **Albert Heijn (`albert-heijn-mcp`)**: Run once per configured account (opens a browser login window, or prints a link/code prompt if no Chromium browser is detected; `albert-heijn-mcp` creates parent folders and auto-rotates OAuth tokens at `AH_TOKENS_PATH`). Using `node "<RESOLVED_NPM_ROOT_G>/albert-heijn-mcp/dist/index.js" login` also works if global npm binaries aren't in `PATH` or PowerShell blocks `.ps1` shims:
-     - macOS / Linux (`bash` / `zsh`):
-       ```bash
-       # Account 1
-       AH_TOKENS_PATH="<RESOLVED_TOKENS_DIR>/tokens-account-1.json" albert-heijn-mcp login
-
-       # Account 2 (only if configured)
-       AH_TOKENS_PATH="<RESOLVED_TOKENS_DIR>/tokens-account-2.json" albert-heijn-mcp login
-       ```
-     - Windows (PowerShell):
-       ```powershell
-       # Account 1
-       $env:AH_TOKENS_PATH="<RESOLVED_TOKENS_DIR>\tokens-account-1.json"; node "<RESOLVED_NPM_ROOT_G>/albert-heijn-mcp/dist/index.js" login
-
-       # Account 2 (only if configured)
-       $env:AH_TOKENS_PATH="<RESOLVED_TOKENS_DIR>\tokens-account-2.json"; node "<RESOLVED_NPM_ROOT_G>/albert-heijn-mcp/dist/index.js" login
-       Remove-Item Env:AH_TOKENS_PATH
-       ```
-   - **Optional Jumbo MCP**: Run `npm run login` in the cloned `jumbo-mcp` directory, save `JUMBO_REFRESH_TOKEN` into `.env` and the MCP config, then reload MCP servers again.
+1. **Reload MCP servers**: Remind the user to reload MCP servers in Antigravity (**Additional Options `...` > MCP Servers**) or start a new chat / Gemini CLI session.
+2. **Initial sync for `nl-supermarkt-mcp`**:
+   - Docker:
+     ```bash
+     cd ~/.local/share/nl-supermarkt-mcp
+     docker compose run --rm scheduler python3 sync_folderz.py
+     docker compose run --rm scheduler python3 sync_prices.py
+     ```
+   - Local venv + PostgreSQL (with `DB_*` env vars set):
+     ```bash
+     cd ~/.local/share/nl-supermarkt-mcp
+     ./venv/bin/python sync_folderz.py
+     ./venv/bin/python sync_prices.py
+     ```
+3. **Besparro OAuth**: Sign in via the browser prompt on the first Besparro MCP call and set preferred local stores in Besparro to match `PREFERRED_STORES`.
+4. **Optional personal-account logins** *(only if configured; interactive in user's own terminal)*:
+   - `albert-heijn-mcp`: `AH_TOKENS_PATH="<RESOLVED_TOKENS_DIR>/tokens-account-1.json" albert-heijn-mcp login` (or `node "<RESOLVED_NPM_ROOT_G>/albert-heijn-mcp/dist/index.js" login` on Windows).
+   - `jumbo-mcp`: `npm run login` in its repo directory, save `JUMBO_REFRESH_TOKEN`, and reload MCP servers.
 
 ---
 
-### Step 5: Smoke Test & Confirmation Questions
+### Step 5: Smoke Tests & Verification Questions
 
-Once the user confirms they have logged in and reloaded MCP servers:
+Once the user confirms they have reloaded MCP servers (and completed Besparro OAuth / initial sync):
 
-1. **Run live smoke tests**:
-   - For each configured AH account (`ah-account-1`, and `ah-account-2` if present):
-     - Call `ah_get_member_profile`
-     - Call `ah_get_personal_offers`
-   - For Besparro:
-     - Call `besparro:search_products` (e.g., `query: "halfvolle melk"`).
-     - Compare `storesApplied` in the response with `.env` `PREFERRED_STORES`. If they differ, pass `stores: [...]` explicitly in Besparro queries and note the mismatch to the user.
+1. **Run live smoke tests on each active MCP server**:
+   - **`nl-supermarkt`**: Call `lijst_supermarkten` and `zoek_producten` (e.g., `query: "halfvolle melk"`). If Docker/Postgres is not running yet, note that clearly.
+   - **`open-supermarkets`**: Call `grocery_providers` via MCP and test anonymous NL search via CLI: `supermarket search "halfvolle melk" --provider ah --limit 2 --json`.
+   - **`besparro`**: Call `besparro:search_products` (e.g., `query: "halfvolle melk"`). Compare `storesApplied` in the response with `.env` `PREFERRED_STORES`; if they differ, pass `stores: [...]` explicitly in Besparro queries and report the mismatch.
+   - **Optional `ah-account-*`**: Only if authenticated and requested, verify `ah_get_member_profile` and `ah_get_personal_offers` (never activate offers without explicit approval).
 
-2. **Ask the user to explicitly confirm all four items**:
-   - **(a) AH account verification**: Do the returned AH member name(s) and last 4 Bonus card digits (`bonus_card_number`) match their card(s)?
-   - **(b) Store & Joybuy settings**: Do `storesApplied` (or explicit `PREFERRED_STORES`) and `INCLUDE_JOYBUY` match where they actually shop?
-   - **(c) Personal Bonus Box offers**: List the `available` offers from `ah_get_personal_offers` and ask which ones they want activated. **Never call `ah_activate_personal_offer` without explicit user confirmation** (weekly activations are limited and irreversible).
-   - **(d) End-to-end test haul**: Offer to run a test grocery haul on one recipe from [recipes/](recipes/) to verify pricing, unit-price optimization, and list/cart output end-to-end.
+2. **Ask the user to explicitly confirm**:
+   - **(a) Store coverage & location**: Do `PREFERRED_STORES`, `SUPERMARKET_LOCATION`, and Besparro `storesApplied` match where they actually shop?
+   - **(b) Joybuy & pantry basics**: Do `INCLUDE_JOYBUY` and `PANTRY_BASICS` reflect their pantry and specialty-item preferences?
+   - **(c) Personal deals**: Would they like to paste or maintain *Mijn Bonus Box* / *Mijn PLUS* offers in gitignored `personal-deals.md`?
+   - **(d) End-to-end test haul**: Offer to run a test grocery haul on one recipe from [recipes/](recipes/) to verify 3-way load balancing, unit-price optimization, and cart links end-to-end.
 
 ---
 
 ## 3. MCP Load-Balancing & Operating Rules
 
-Follow [rules.md](rules.md) for all recipe and grocery-haul work. In summary:
+Follow [rules.md](rules.md) for all recipe and grocery-haul work:
 
-- **Albert Heijn (`ah-account-*`)**: Use configured `ah-account-1` (and `ah-account-2` if configured) for all AH searches (`ah_search_products`), weekly Bonus offers (`ah_get_bonus_offers`), and personal Mijn Bonus Box offers (`ah_get_personal_offers`), offloading AH queries from Besparro. Tag items won via a personal Bonus Box with **`ah-account-1`** or **`ah-account-2`** for checkout. If no AH MCP server is configured, fall back to `besparro`.
-- **Besparro (`besparro`)**: Use Besparro for non-AH stores in `PREFERRED_STORES` (passing `stores` explicitly if `storesApplied` differs), 90-day price history (`get_price_history`), batched basket pricing (`price_text_list` / `optimize_basket`), and cart-link generation (`get_cart_links`).
-- **Optional Jumbo (`jumbo`)**: If configured, use for personal Jumbo Extra's points, digital receipts, and Jumbo lists; keep public Jumbo price comparisons in Besparro.
+- **`nl-supermarkt` (primary bulk/discovery, no rate limit)**: Use first for bulk searches, weekly folders across 12+ supermarkets/drogisterijen, price history, budget checks, and route planning.
+- **`open-supermarkets` (secondary cross-check)**: Use as a fast fallback/cross-check (especially `supermarket search --provider ah --json` for anonymous live AH catalogue checks).
+- **`besparro` (final basket & cart links)**: Reserve for batched `price_text_list`, `optimize_basket`, 90-day `get_price_history`, and AH/Jumbo `get_cart_links`.
+- **Personal deals**: Prefer `personal-deals.md` or user-pasted *Mijn Bonus Box* / *Mijn PLUS* overrides over automated account login unless the user explicitly configures account MCPs.
 
 ---
 
 ## 4. Secret Hygiene
 
-- **Never print, paste, log, or commit** `.env`, `*tokens*.json`, `mcp_config.json`, or `JUMBO_REFRESH_TOKEN` contents into git, chat, or artifacts.
-- `albert-heijn-mcp` automatically refreshes and rotates `refresh_token` inside `AH_TOKENS_PATH`. Always reference `AH_TOKENS_PATH` in MCP config rather than copying static tokens into git or `.env`.
+- **Never print, paste, log, or commit** `.env`, `*tokens*.json`, `personal-deals.md`, `mcp_config.json`, `DB_PASSWORD`, or `JUMBO_REFRESH_TOKEN` values into git, chat, or artifacts.

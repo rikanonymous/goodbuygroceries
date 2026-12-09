@@ -4,12 +4,16 @@
 !.env.template
 !.env.example
 
-# Albert Heijn / Jumbo / MCP auth tokens
+# Albert Heijn / Jumbo / MCP auth tokens & SSH keys
 *tokens*.json
 tokens*.json.lock
 *.tmp
 *.key
 *.pem
+*.pub
+id_ed25519*
+id_rsa*
+id_ecdsa*
 
 # Personal / local account notes
 personal-deals.md

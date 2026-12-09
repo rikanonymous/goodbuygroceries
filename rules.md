@@ -9,9 +9,10 @@ This document defines the directory layout, formatting rules, and templates for 
 ├── AGENTS.md       # Agent setup & verification runbook (see GEMINI.md)
 ├── GEMINI.md       # Imports @AGENTS.md for Gemini CLI discovery
 ├── rules.md        # Project structure, formatting rules, and templates
-├── favorites.md    # Index page linking to favorite recipes in recipes/
-├── recipes/        # Individual recipe Markdown files (kebab-case.md)
-└── .env.template   # Template for SUPERMARKET_LOCATION, PREFERRED_STORES, & token paths
+├── favorites.md      # Index page linking to favorite recipes in recipes/
+├── personal-deals.md # Optional local personal offers / Bonus Box overrides (gitignored)
+├── recipes/          # Individual metric recipe Markdown files (kebab-case.md)
+└── .env.template     # Template for SUPERMARKET_LOCATION, PREFERRED_STORES, & optional tokens
 ```
 
 ## Core Rules
@@ -21,12 +22,14 @@ This document defines the directory layout, formatting rules, and templates for 
 - **File Naming**: Save each recipe as a lowercase kebab-case Markdown file inside `recipes/` (for example, `recipes/hong-shao-rou.md`).
 - **Favorites Index (`favorites.md`)**: `favorites.md` is strictly an indexing page. Only list links to the corresponding `.md` files in `recipes/`—do not duplicate ingredient lists or instructions there.
 - **Authenticity & Achievability**: Recipes should be as authentic as possible in ingredients and technique, while remaining achievable using groceries bought from Dutch supermarkets. Where a niche authentic ingredient isn't stocked at a standard Dutch supermarket, note a practical supermarket fallback alongside the authentic item.
-- **Grocery Pricing & Pantry Sourcing**: Read `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS` from `.env` when configured (falling back to **Almere Poort**, `albert-heijn,plus`, and Joybuy enabled if `.env` is not set), and optimize by pack size and unit price (`€/kg`, `€/l`, `€/stuk`). When `INCLUDE_JOYBUY` is enabled, **Joybuy** may also be included for shelf-stable and specialty **pantry items** (e.g., sauces, spices, rice wines, rock sugar, oils, dry goods). Skip or confirm items listed in `PANTRY_BASICS` so the user doesn't buy duplicates already in stock.
-- **MCP Load-Balancing & Store Accounts**:
-  - **Albert Heijn (`ah-account-*`)**: Query whichever `albert-heijn-mcp` servers are configured (`ah-account-1`, and `ah-account-2` if present) as the primary source for all **Albert Heijn** lookups—product searches (`ah_search_products`), weekly Bonus folders (`ah_get_bonus_offers`), and **Mijn Bonus Box** personal offers (`ah_get_personal_offers` on each configured account)—offloading AH queries from Besparro. Ask before calling `ah_activate_personal_offer` since AH limits weekly activations and they cannot be undone. If no `ah-account-*` server is configured (and `albert-heijn` is in `PREFERRED_STORES`), fall back to `besparro`.
-  - **Besparro (`besparro`)**: Reserve Besparro for non-AH stores in `PREFERRED_STORES` (passing `stores: [...]` explicitly whenever `storesApplied` differs from `.env` `PREFERRED_STORES`), 90-day price history (`get_price_history`), cross-store basket optimization (`price_text_list` / `optimize_basket`), and cart-link generation (`get_cart_links`)—preferring single batched `price_text_list` calls over many individual searches to stay well within Besparro's per-minute rate limit.
-  - **Optional Jumbo (`jumbo`)**: If configured, use `jumbo` only for personal Jumbo Extra's loyalty points, digital receipts (*kassabonnen*), and Jumbo lists; keep public Jumbo pricing and promos in Besparro.
-  - **Checkout Split Note**: When a winning deal comes from a personal Bonus Box (especially when multiple AH accounts are configured), explicitly tag whether it belongs to **`ah-account-1`** or **`ah-account-2`** so the right Bonus card is scanned at checkout.
+- **Grocery Pricing & Pantry Sourcing**: Read `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS` from `.env` when configured (falling back to **Almere Poort**, `albert-heijn,plus`, and Joybuy enabled if `.env` is not set), and optimize by pack size and unit price (`€/kg`, `€/l`, `€/stuk`). Always apply `.env` store/location overrides explicitly when querying MCP servers. When `INCLUDE_JOYBUY` is enabled, **Joybuy** may also be included for shelf-stable and specialty **pantry items** (e.g., sauces, spices, rice wines, rock sugar, oils, dry goods). Skip or confirm items listed in `PANTRY_BASICS` so the user doesn't buy duplicates already in stock.
+- **3-Way Non-Account MCP Load-Balancing**:
+  - **`nl-supermarkt` (primary bulk/discovery server, no rate limit)**: Use first for bulk product searches (`zoek_producten`, `vergelijk_prijzen`), weekly folder deals across 12+ Dutch supermarkets and drogisterijen (`bekijk_aanbiedingen`, `lijst_supermarkten`, `lijst_drogisten`), price history & buy-or-wait checks (`prijshistorie`, `wacht_met_kopen`), budget checks (`budget_check`, `bespaar_tips`), and store/route planning (`vind_winkels`, `plan_winkelroute`). *(Requires its local PostgreSQL database to be running and synced.)*
+  - **`open-supermarkets` (secondary cross-check)**: Use as a fast fallback or cross-check whenever `nl-supermarkt` misses an item, is not synced, or needs a live anonymous Albert Heijn lookup. Note that its MCP server (`supermarket-mcp`) targets UK providers in its tool schema, while its bundled CLI (`supermarket search "<query>" --provider ah --json` or `supermarket search --batch - --provider ah`) queries Albert Heijn NL anonymously with no account required.
+  - **`besparro` (final basket & cart links)**: Reserve Besparro for final batched `price_text_list`, `optimize_basket`, 90-day `get_price_history` cross-checks, and AH/Jumbo `get_cart_links` to avoid hitting Besparro's per-minute rate limit. Whenever `storesApplied` differs from `.env` `PREFERRED_STORES`, pass `stores: [...]` explicitly.
+- **Personal Deals Without ToS Risk**:
+  - Check optional gitignored `personal-deals.md` (or ask the user to paste/browser-check current *Mijn Bonus Box* / *Mijn PLUS* personal offers) and apply those discounts as overrides on top of public prices before finalizing the haul.
+  - Personal account MCPs (`ah-account-*`, `jumbo`) are strictly optional and unauthenticated by default due to retailer Terms of Service considerations; only query them if the user has explicitly configured and authenticated them, and never call `ah_activate_personal_offer` without explicit confirmation. Tag any deal won via a specific Bonus card (`ah-account-1`, `ah-account-2`, or `personal-deals.md`) in the checkout summary.
 
 ---
 
