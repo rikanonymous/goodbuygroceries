@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+.env.*
+!.env.template
+!.env.example
+
+# Albert Heijn / Jumbo / MCP auth tokens
+*tokens*.json
+tokens*.json.lock
+*.tmp
+*.key
+*.pem
+
+# Personal / local account notes
+personal-deals.md
+mcp_config.json
+.gemini/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
+# Node dependencies
+node_modules/
