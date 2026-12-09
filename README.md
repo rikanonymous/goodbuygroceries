@@ -78,12 +78,18 @@ If you prefer to set up the MCP workflow yourself before running an agent sessio
 └── .gitignore         # Excludes .env, personal-deals.md, mcp_config.json, tokens, & SSH keys
 ```
 
-### Recipe Conventions
+### Recipe Conventions & Adding Recipes
 
-All recipes in [`recipes/`](recipes/) follow [rules.md](rules.md):
+Just tell your agent what you want to add—for example:
+> *"add paella recipe"*
+
+By default, the agent chooses the **most traditional, authentic version** of the dish (unless you specify a variation) and writes it to `recipes/<kebab-case>.md` following [rules.md](rules.md):
 - **Strict metric units** (`g`, `kg`, `ml`, `l`, `cm`, `°C`, `min`, `h`)—no cups, tablespoons, or imperial units.
 - **Bullet-point format** for both `## Ingredients Total` and `## Cooking Method`.
-- **Dutch supermarket achievability** with practical local fallbacks for specialty ingredients.
+- **Dutch supermarket achievability** with practical local fallbacks for niche specialty ingredients.
+- **Favorites index**: Ask to favorite a recipe (or add it yourself) to link it from [favorites.md](favorites.md).
+
+Once a recipe is saved, you can ask for a haul anytime (e.g., *"price paella for 4 people this week"*), and the agent will apply your `.env` stores, pantry basics, and 3-way MCP load balancing.
 
 ### Secret Hygiene
 
