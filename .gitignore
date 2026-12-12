@@ -18,7 +18,9 @@ id_ecdsa*
 # Personal / local account notes
 personal-deals.md
 mcp_config.json
+.mcp.json
 .gemini/
+.claude/
 
 # OS & editor files
 .DS_Store

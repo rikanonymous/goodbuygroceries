@@ -6,13 +6,13 @@ A metric recipe collection paired with an AI-assisted Dutch grocery haul workflo
 
 ## Quick Start (Agent-Guided)
 
-1. **Clone this repository** and open the folder in **Antigravity** or **Gemini CLI** (both pick up [AGENTS.md](AGENTS.md) automatically—Gemini CLI via [GEMINI.md](GEMINI.md)).
+1. **Clone this repository** and open the folder in **Antigravity**, **Gemini CLI**, or **Claude Code** (picked up automatically via [AGENTS.md](AGENTS.md), [GEMINI.md](GEMINI.md), and [CLAUDE.md](CLAUDE.md)).
 2. **Ask your agent:**
    > *"Make sure this will work for me."*
 3. The agent will run the 5-step onboarding runbook in [AGENTS.md](AGENTS.md):
    - **Pre-flight checks**: Checks your OS (macOS, Linux, or Windows), Node.js (≥ 24), Python (≥ 3.10), Docker, existing MCP config, and `.gitignore`.
    - **Quick interview**: Asks your city/neighborhood (`SUPERMARKET_LOCATION`), nearby supermarkets (`PREFERRED_STORES`), whether to include **Joybuy** for shelf-stable pantry items (`INCLUDE_JOYBUY`), which MCP servers you want, and what pantry staples you already keep in stock (`PANTRY_BASICS`).
-   - **Install & configure**: Installs the chosen MCP servers using your machine's real paths, creates your local `.env` from [`.env.template`](.env.template), and updates `~/.gemini/config/mcp_config.json` (or `~/.gemini/settings.json`).
+   - **Install & configure**: Installs the chosen MCP servers using your machine's real paths, creates your local `.env` from [`.env.template`](.env.template), and updates your MCP client config (`~/.gemini/config/mcp_config.json`, `~/.gemini/settings.json`, `~/.claude.json` / `.mcp.json`, or Claude Desktop's `claude_desktop_config.json`).
    - **Reload & sync**: Guides you through reloading MCP servers, signing into Besparro OAuth, and syncing `nl-supermarkt-mcp`.
    - **Smoke tests**: Verifies every active MCP server, checks store coverage against `.env`, and offers a test haul on a recipe from [`recipes/`](recipes/).
 
@@ -58,7 +58,7 @@ If you prefer to set up the MCP workflow yourself before running an agent sessio
    ```
    Fill in `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS`.
 5. **Configure your MCP client**:
-   - Add `"nl-supermarkt"`, `"open-supermarkets"`, and `"besparro"` using your resolved absolute paths to `~/.gemini/config/mcp_config.json` (Antigravity) or `~/.gemini/settings.json` (Gemini CLI). See [AGENTS.md § Step 3](AGENTS.md#step-3-install--configure) for exact JSON templates.
+   - Add `"nl-supermarkt"`, `"open-supermarkets"`, and `"besparro"` using your resolved absolute paths to `~/.gemini/config/mcp_config.json` (Antigravity), `~/.gemini/settings.json` (Gemini CLI), `~/.claude.json` or `.mcp.json` (Claude Code), or `claude_desktop_config.json` (Claude Desktop). See [AGENTS.md § Step 3](AGENTS.md#step-3-install--configure) for exact JSON templates and OS paths.
 6. **Reload & verify**:
    - Reload MCP servers in your client, sign in to Besparro via OAuth on first call, and ask the agent to run a test grocery haul for any recipe in [`recipes/`](recipes/).
 
@@ -71,11 +71,12 @@ If you prefer to set up the MCP workflow yourself before running an agent sessio
 ├── README.md          # Project overview & MCP workflow guide (this file)
 ├── AGENTS.md          # Complete 5-step setup & verification runbook (macOS/Linux/Windows)
 ├── GEMINI.md          # 1-line @AGENTS.md import for Gemini CLI discovery
+├── CLAUDE.md          # 1-line @AGENTS.md import for Claude Code discovery
 ├── rules.md           # Metric recipe rules, templates, & 3-way MCP load balancing
 ├── favorites.md       # Index of favorite recipes
 ├── recipes/           # Metric Dutch-supermarket-ready recipes (kebab-case.md)
 ├── .env.template      # Safe template for location, stores, & optional settings
-└── .gitignore         # Excludes .env, personal-deals.md, mcp_config.json, tokens, & SSH keys
+└── .gitignore         # Excludes .env, personal-deals.md, mcp_config.json, .mcp.json, tokens, & SSH keys
 ```
 
 ### Recipe Conventions & Adding Recipes
@@ -93,4 +94,4 @@ Once a recipe is saved, you can ask for a haul anytime (e.g., *"price paella for
 
 ### Secret Hygiene
 
-Never commit `.env`, `personal-deals.md`, `mcp_config.json`, `*tokens*.json`, or SSH keys (`*.key`, `*.pem`, `*.pub`, `id_*`). Keep SSH keys in `~/.ssh/` rather than inside the repository directory.
+Never commit `.env`, `personal-deals.md`, `mcp_config.json`, `.mcp.json`, `*tokens*.json`, or SSH keys (`*.key`, `*.pem`, `*.pub`, `id_*`). Keep SSH keys in `~/.ssh/` rather than inside the repository directory.

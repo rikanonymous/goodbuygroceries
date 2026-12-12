@@ -12,13 +12,14 @@ Welcome! When someone clones this repository on **macOS, Linux, or Windows** and
 .
 ├── AGENTS.md          # Setup runbook, MCP rules, & secret hygiene (this file)
 ├── GEMINI.md          # Imports @AGENTS.md for Gemini CLI auto-discovery
+├── CLAUDE.md          # Imports @AGENTS.md for Claude Code auto-discovery
 ├── rules.md           # Recipe templates, metric/bullet rules, & 3-way MCP load balancing
 ├── favorites.md       # Index page linking to favorite recipes in recipes/
 ├── personal-deals.md  # Optional local Mijn Bonus Box / Mijn PLUS overrides (gitignored)
 ├── recipes/           # Individual metric recipe Markdown files (kebab-case.md)
 ├── .env.template      # Safe template of environment variables & optional token paths
 ├── .env               # Local-only config & secrets (gitignored — NEVER commit)
-└── .gitignore         # Excludes .env, *tokens*.json, personal-deals.md, mcp_config.json
+└── .gitignore         # Excludes .env, *tokens*.json, personal-deals.md, mcp_config.json, .mcp.json
 ```
 
 ---
@@ -42,12 +43,14 @@ Run read-only environment checks before changing anything:
 4. **Inspect MCP client configuration**:
    - **Antigravity**: `~/.gemini/config/mcp_config.json` (Windows: `%USERPROFILE%\.gemini\config\mcp_config.json`)
    - **Gemini CLI**: `~/.gemini/settings.json` (`"mcpServers"` object; Windows: `%USERPROFILE%\.gemini\settings.json`)
-   - Note: A terminal sandbox may block shell access to `~/.gemini/`. If so, use file tools if permitted or ask the user to view/edit their MCP config directly.
+   - **Claude Code**: `~/.claude.json` (`"mcpServers"` object for user-scoped servers) or project-local `.mcp.json` in this repository root (gitignored)
+   - **Claude Desktop**: `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `~/.config/Claude/claude_desktop_config.json` (Linux), or `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
+   - Note: A terminal sandbox may block shell access to `~/.gemini/`, `~/.claude.json`, or Claude Desktop's config directory. If so, use file tools if permitted or ask the user to view/edit their MCP config directly.
    - Check which servers already exist (`nl-supermarkt`, `open-supermarkets`, `besparro`, optional `ah-account-*` / `jumbo`) and whether their configured paths match the resolved binaries.
 5. **Check `.env` vs `.env.template`**:
    - Check whether `.env` exists and which variable names are present—**never print or paste secret values** (such as `JUMBO_REFRESH_TOKEN` or `DB_PASSWORD`) into chat.
 6. **Verify `.gitignore`**:
-   - Confirm `.gitignore` excludes `.env`, `.env.*` (while allowing `!.env.template`), `*tokens*.json`, `tokens*.json.lock`, `personal-deals.md`, and `mcp_config.json`.
+   - Confirm `.gitignore` excludes `.env`, `.env.*` (while allowing `!.env.template`), `*tokens*.json`, `tokens*.json.lock`, `personal-deals.md`, `mcp_config.json`, and `.mcp.json`.
 
 ---
 
@@ -129,9 +132,13 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
    - Only add `AH_ACCOUNT_*_TOKENS_PATH` or `JUMBO_REFRESH_TOKEN` if the user explicitly requested personal-account MCPs.
 
 4. **Update MCP config using resolved OS paths**:
-   - Update `~/.gemini/config/mcp_config.json` (Windows: `%USERPROFILE%\.gemini\config\mcp_config.json`) or Gemini CLI `~/.gemini/settings.json`, preserving unrelated existing servers.
+   - Update the user's active MCP client config while preserving unrelated existing servers:
+     - **Antigravity**: `~/.gemini/config/mcp_config.json` (Windows: `%USERPROFILE%\.gemini\config\mcp_config.json`)
+     - **Gemini CLI**: `~/.gemini/settings.json` (Windows: `%USERPROFILE%\.gemini\settings.json`)
+     - **Claude Code**: `~/.claude.json` (`"mcpServers"` object), project-local `.mcp.json` (gitignored), or `claude mcp add-json`
+     - **Claude Desktop**: `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `~/.config/Claude/claude_desktop_config.json` (Linux), or `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
    - Use **resolved absolute paths** from Step 1 (no `$HOME` or `/opt/homebrew/...` placeholders inside JSON; on Windows use forward slashes or escaped backslashes).
-   - If sandbox restrictions block writing outside the workspace, print the exact ready-to-paste JSON block with resolved paths and guide the user to save it via **Additional Options `...` > MCP Servers**.
+   - If sandbox restrictions block writing outside the workspace, print the exact ready-to-paste JSON block with resolved paths and guide the user to save it in their client's MCP config (e.g., **Additional Options `...` > MCP Servers** in Antigravity, or the corresponding Claude/Gemini config file). For Claude Code, writing project-local `.mcp.json` (which is gitignored) is also an option if the user prefers project-scoped config.
 
    Reference `mcpServers` structure (replace `<RESOLVED_...>` with actual paths from Step 1):
 
@@ -172,7 +179,11 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
 
 ### Step 4: Reload MCP Servers, Sync Data & Authenticate
 
-1. **Reload MCP servers**: Remind the user to reload MCP servers in Antigravity (**Additional Options `...` > MCP Servers**) or start a new chat / Gemini CLI session.
+1. **Reload MCP servers**: Remind the user to reload MCP servers in their client:
+   - **Antigravity**: **Additional Options `...` > MCP Servers**
+   - **Gemini CLI**: Start a new chat / session
+   - **Claude Code**: Restart the Claude Code session (approve `.mcp.json` servers if prompted, and verify via `/mcp`)
+   - **Claude Desktop**: Quit and reopen Claude Desktop
 2. **Initial sync for `nl-supermarkt-mcp`**:
    - Docker:
      ```bash
@@ -224,4 +235,4 @@ Follow [rules.md](rules.md) for all recipe and grocery-haul work:
 
 ## 4. Secret Hygiene
 
-- **Never print, paste, log, or commit** `.env`, `*tokens*.json`, `personal-deals.md`, `mcp_config.json`, `DB_PASSWORD`, or `JUMBO_REFRESH_TOKEN` values into git, chat, or artifacts.
+- **Never print, paste, log, or commit** `.env`, `*tokens*.json`, `personal-deals.md`, `mcp_config.json`, `.mcp.json`, `DB_PASSWORD`, or `JUMBO_REFRESH_TOKEN` values into git, chat, or artifacts.

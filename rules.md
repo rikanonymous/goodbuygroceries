@@ -6,8 +6,9 @@ This document defines the directory layout, formatting rules, and templates for 
 
 ```text
 .
-├── AGENTS.md       # Agent setup & verification runbook (see GEMINI.md)
+├── AGENTS.md       # Agent setup & verification runbook (see GEMINI.md / CLAUDE.md)
 ├── GEMINI.md       # Imports @AGENTS.md for Gemini CLI discovery
+├── CLAUDE.md       # Imports @AGENTS.md for Claude Code discovery
 ├── rules.md        # Project structure, formatting rules, and templates
 ├── favorites.md      # Index page linking to favorite recipes in recipes/
 ├── personal-deals.md # Optional local personal offers / Bonus Box overrides (gitignored)
