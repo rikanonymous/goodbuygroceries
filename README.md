@@ -20,13 +20,13 @@ A metric recipe collection paired with an AI-assisted Dutch grocery haul workflo
 
 ## How the 3-Way MCP Workflow Works
 
-The rules in [rules.md](rules.md) balance queries across three public / non-account integrations so every haul stays fast and within rate limits:
+The rules in [rules.md](rules.md) optimize for **minimum loading time** and minimal `besparro` calls: agents check local `cache/deals.json` first (discarding entries past `valid_until`), run broad research **in parallel** across dedicated/unlimited servers (`nl-supermarkt`, optional `ah-account-*`, and batched `open-supermarkets` CLI), write active deals back to `cache/`, and hit `besparro` only once at the end in a batched pass:
 
 | Role | Server / Tool | What It Handles |
 | :--- | :--- | :--- |
 | **1. Primary bulk & discovery** *(no rate limit)* | **`nl-supermarkt`** (`Samvox1/nl-supermarkt-mcp`) | Bulk product searches (`zoek_producten`, `vergelijk_prijzen`), weekly folder deals across 12+ Dutch supermarkets & drogisterijen (`bekijk_aanbiedingen`), price history & buy/wait advice (`prijshistorie`, `wacht_met_kopen`), budget checks, and store/route planning (`vind_winkels`, `plan_winkelroute`). |
-| **2. Secondary cross-check** *(anonymous)* | **`open-supermarkets`** (`abracadabra50/open-supermarkets`) | Fast fallback when `nl-supermarkt` misses an item or isn't synced yet, plus anonymous live Albert Heijn catalog lookups via CLI (`supermarket search "<query>" --provider ah --json`) with no account needed. |
-| **3. Final basket & cart links** *(rate-limited)* | **`besparro`** (`api.besparro.com/mcp`) | Batched final pricing (`price_text_list`), multi-store basket optimization (`optimize_basket`), 90-day price history cross-checks (`get_price_history`), and AH/Jumbo cart links (`get_cart_links`). |
+| **2. Secondary cross-check** *(anonymous / batched)* | **`open-supermarkets`** (`abracadabra50/open-supermarkets`) | Fast fallback when `nl-supermarkt` misses an item or isn't synced yet, plus batched anonymous live Albert Heijn catalog lookups via CLI (`supermarket search --batch - --provider ah --json`) with no account needed. |
+| **3. Final basket & cart links** *(rate-limited, batched last)* | **`besparro`** (`api.besparro.com/mcp`) | Final batched pricing (`price_text_list`), multi-store basket optimization (`optimize_basket`), 90-day price history cross-checks (`get_price_history`), and AH/Jumbo cart links (`get_cart_links`). |
 
 ### Personal Deals Without Terms-of-Service Risk
 
@@ -74,6 +74,7 @@ If you prefer to set up the MCP workflow yourself before running an agent sessio
 ├── CLAUDE.md          # 1-line @AGENTS.md import for Claude Code discovery
 ├── rules.md           # Metric recipe rules, templates, & 3-way MCP load balancing
 ├── favorites.md       # Index of favorite recipes
+├── cache/             # Local deal/price cache with expiry deadlines (contents gitignored)
 ├── recipes/           # Metric Dutch-supermarket-ready recipes (kebab-case.md)
 ├── .env.template      # Safe template for location, stores, & optional settings
 └── .gitignore         # Excludes .env, personal-deals.md, mcp_config.json, .mcp.json, tokens, & SSH keys

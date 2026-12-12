@@ -16,6 +16,7 @@ Welcome! When someone clones this repository on **macOS, Linux, or Windows** and
 ├── rules.md           # Recipe templates, metric/bullet rules, & 3-way MCP load balancing
 ├── favorites.md       # Index page linking to favorite recipes in recipes/
 ├── personal-deals.md  # Optional local Mijn Bonus Box / Mijn PLUS overrides (gitignored)
+├── cache/             # Local deal/price cache with expiry deadlines (contents gitignored; README.md tracked)
 ├── recipes/           # Individual metric recipe Markdown files (kebab-case.md)
 ├── .env.template      # Safe template of environment variables & optional token paths
 ├── .env               # Local-only config & secrets (gitignored — NEVER commit)
@@ -33,10 +34,11 @@ Run read-only environment checks before changing anything:
 1. **Detect OS**:
    - macOS / Linux: `uname -s` (`Darwin` or `Linux`)
    - Windows (PowerShell): `$PSVersionTable.OS` or `[System.Environment]::OSVersion`
-2. **Check Node.js, npm, Python, & Docker**:
+2. **Check Node.js, npm, Python, Docker, & PostgreSQL**:
    - Run `node -v` and `npm -v`. **Node.js ≥ 24** is required (`mcp-remote`, `open-supermarkets`, optional `albert-heijn-mcp`).
    - Run `python3 --version` (or `py -3 --version` on Windows). **Python ≥ 3.10** is required if running `nl-supermarkt-mcp` locally without Docker.
    - Run `docker info` to check whether Docker Desktop / Docker Engine is installed and running (recommended for `nl-supermarkt-mcp` + its PostgreSQL database).
+   - If Docker is not installed/running, check whether local PostgreSQL is installed and accepting connections (`command -v psql`, `brew services list` on macOS, or `pg_isready -h 127.0.0.1 -p 5432` / `5433`). **`nl-supermarkt-mcp` cannot run without a live PostgreSQL server.**
 3. **Resolve real binary & global package paths** *(never hardcode `/opt/homebrew/...` or `/usr/local/...`)*:
    - macOS / Linux: `command -v node`, `npm root -g`, `command -v python3`
    - Windows (PowerShell): `(Get-Command node).Source`, `npm root -g`, `(Get-Command python).Source`
@@ -50,7 +52,7 @@ Run read-only environment checks before changing anything:
 5. **Check `.env` vs `.env.template`**:
    - Check whether `.env` exists and which variable names are present—**never print or paste secret values** (such as `JUMBO_REFRESH_TOKEN` or `DB_PASSWORD`) into chat.
 6. **Verify `.gitignore`**:
-   - Confirm `.gitignore` excludes `.env`, `.env.*` (while allowing `!.env.template`), `*tokens*.json`, `tokens*.json.lock`, `personal-deals.md`, `mcp_config.json`, and `.mcp.json`.
+   - Confirm `.gitignore` excludes `.env`, `.env.*` (while allowing `!.env.template`), `*tokens*.json`, `tokens*.json.lock`, `personal-deals.md`, `mcp_config.json`, `.mcp.json`, and `cache/*` (with `!cache/README.md`).
 
 ---
 
@@ -109,7 +111,7 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
      docker compose up -d
      ```
      Configure `"nl-supermarkt"` via `mcp-remote` pointing to `http://localhost:8000/sse --allow-http`.
-   - **Option B — Without Docker (local Python ≥ 3.10 venv + stdio)**:
+   - **Option B — Without Docker (local Python ≥ 3.10 venv + local PostgreSQL service)**:
      - Create a venv and install runtime packages:
        - macOS / Linux:
          ```bash
@@ -123,7 +125,23 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
          python -m venv venv
          .\venv\Scripts\pip.exe install "mcp>=1.0.0,<2.0.0" httpx psycopg2-binary requests uvicorn starlette sse-starlette
          ```
-     - Note: `nl-supermarkt-mcp` queries PostgreSQL (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`). Without Docker, install/start local PostgreSQL (e.g., `brew install postgresql@15` on macOS), create `supermarkt_db`, load `docker/init.sql`, and set `DB_*` env vars in MCP config.
+     - **Install, start, and initialize local PostgreSQL** (`nl-supermarkt-mcp` queries PostgreSQL on every tool call):
+       - **macOS (Homebrew)**:
+         ```bash
+         brew install postgresql@15
+         brew services start postgresql@15
+         createuser -s postgres || true
+         createdb -U postgres supermarkt_db
+         psql -U postgres -d supermarkt_db -f ~/.local/share/nl-supermarkt-mcp/docker/init.sql
+         ```
+       - **Linux (Debian/Ubuntu)**:
+         ```bash
+         sudo apt update && sudo apt install -y postgresql
+         sudo systemctl enable --now postgresql
+         sudo -u postgres createdb supermarkt_db
+         sudo -u postgres psql -d supermarkt_db -f ~/.local/share/nl-supermarkt-mcp/docker/init.sql
+         ```
+       - **Port & env var note**: Standard local PostgreSQL listens on port **`5432`** (whereas `src/server.py` and `sync_prices.py` default to `5433`, and `sync_folderz.py` defaults to `DB_HOST=db`, `DB_PORT=5432`, `DB_PASSWORD=supermarkt123`). Set `DB_HOST="127.0.0.1"`, `DB_PORT="5432"` (or `"5433"` if your Postgres uses 5433), `DB_NAME="supermarkt_db"`, `DB_USER="postgres"`, and `DB_PASSWORD=""` consistently in your MCP config `"env"` block and when running sync scripts.
      - Configure `"nl-supermarkt"` via stdio using `<RESOLVED_VENV_PYTHON>` with `["-m", "src.server"]` and `PYTHONPATH` set to `<RESOLVED_NL_SUPERMARKT_DIR>`.
 
 3. **Create or update `.env` safely**:
@@ -151,7 +169,7 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
          "env": {
            "PYTHONPATH": "<RESOLVED_NL_SUPERMARKT_DIR>",
            "DB_HOST": "127.0.0.1",
-           "DB_PORT": "5433",
+           "DB_PORT": "5432",
            "DB_NAME": "supermarkt_db",
            "DB_USER": "postgres",
            "DB_PASSWORD": ""
@@ -191,11 +209,11 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
      docker compose run --rm scheduler python3 sync_folderz.py
      docker compose run --rm scheduler python3 sync_prices.py
      ```
-   - Local venv + PostgreSQL (with `DB_*` env vars set):
+   - Local venv + PostgreSQL (pass explicit `DB_*` env vars so `sync_folderz.py` does not try to connect to Docker host `db`):
      ```bash
      cd ~/.local/share/nl-supermarkt-mcp
-     ./venv/bin/python sync_folderz.py
-     ./venv/bin/python sync_prices.py
+     DB_HOST=127.0.0.1 DB_PORT=5432 DB_NAME=supermarkt_db DB_USER=postgres DB_PASSWORD="" ./venv/bin/python sync_folderz.py
+     DB_HOST=127.0.0.1 DB_PORT=5432 DB_NAME=supermarkt_db DB_USER=postgres DB_PASSWORD="" ./venv/bin/python sync_prices.py
      ```
 3. **Besparro OAuth**: Sign in via the browser prompt on the first Besparro MCP call and set preferred local stores in Besparro to match `PREFERRED_STORES`.
 4. **Optional personal-account logins** *(only if configured; interactive in user's own terminal)*:
@@ -209,8 +227,8 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
 Once the user confirms they have reloaded MCP servers (and completed Besparro OAuth / initial sync):
 
 1. **Run live smoke tests on each active MCP server**:
-   - **`nl-supermarkt`**: Call `lijst_supermarkten` and `zoek_producten` (e.g., `query: "halfvolle melk"`). If Docker/Postgres is not running yet, note that clearly.
-   - **`open-supermarkets`**: Call `grocery_providers` via MCP and test anonymous NL search via CLI: `supermarket search "halfvolle melk" --provider ah --limit 2 --json`.
+   - **`nl-supermarkt`**: Call `lijst_supermarkten` and `zoek_producten` (e.g., `query: "halfvolle melk"`). If it fails with `Connection refused` on PostgreSQL (`5432`/`5433`), start Docker Compose or the local PostgreSQL service (`brew services start postgresql@15`) and run the Step 4 sync first.
+   - **`open-supermarkets`**: Note that its MCP tools (`grocery_providers`, `grocery_search`) only cover UK supermarkets (`sainsburys`, `ocado`, `tesco`). Test anonymous Albert Heijn NL via the **CLI** instead (must run outside a network-restricted sandbox—e.g. `BypassSandbox: true`—or `ah.nl` will fail with `Albert Heijn anonymous auth failed`): `supermarket search "halfvolle melk" --provider ah --limit 2 --json`.
    - **`besparro`**: Call `besparro:search_products` (e.g., `query: "halfvolle melk"`). Compare `storesApplied` in the response with `.env` `PREFERRED_STORES`; if they differ, pass `stores: [...]` explicitly in Besparro queries and report the mismatch.
    - **Optional `ah-account-*`**: Only if authenticated and requested, verify `ah_get_member_profile` and `ah_get_personal_offers` (never activate offers without explicit approval).
 
@@ -224,11 +242,12 @@ Once the user confirms they have reloaded MCP servers (and completed Besparro OA
 
 ## 3. MCP Load-Balancing & Operating Rules
 
-Follow [rules.md](rules.md) for all recipe and grocery-haul work:
+Follow [rules.md](rules.md) for all recipe and grocery-haul work, optimizing for **minimum loading time** and **minimal `besparro` calls**:
 
-- **`nl-supermarkt` (primary bulk/discovery, no rate limit)**: Use first for bulk searches, weekly folders across 12+ supermarkets/drogisterijen, price history, budget checks, and route planning.
-- **`open-supermarkets` (secondary cross-check)**: Use as a fast fallback/cross-check (especially `supermarket search --provider ah --json` for anonymous live AH catalogue checks).
-- **`besparro` (final basket & cart links)**: Reserve for batched `price_text_list`, `optimize_basket`, 90-day `get_price_history`, and AH/Jumbo `get_cart_links`.
+- **Stage 0 — `cache/` first & prune expired**: Check `cache/deals.json` (see [cache/README.md](cache/README.md)) before querying MCPs. Discard entries where `valid_until < today`, skip re-fetching folders already in `folders_fetched`, and surface active deadlines.
+- **Stage 1 — Parallel broad research on dedicated/unlimited servers**: Run broad searches and weekly folder pulls **in parallel** across `nl-supermarkt` (`bekijk_aanbiedingen`, `zoek_producten`, `vergelijk_prijzen`), dedicated store servers if enabled (e.g., `ah-account-*` via `ah_get_bonus_offers` / `ah_search_products`), and batched `open-supermarkets` CLI (`supermarket search --batch - --provider ah --json`) before touching `besparro`.
+- **Stage 2 — Write back to `cache/deals.json`**: Persist newly discovered promos (folder end date) and regular prices (7-day TTL) plus `folders_fetched` so subsequent hauls reuse them.
+- **Stage 3 — `besparro` last, batched once**: Reserve `besparro` for 1–2 final batched calls (`price_text_list`, `optimize_basket`, `get_cart_links`) after Stages 0–2.
 - **Personal deals**: Prefer `personal-deals.md` or user-pasted *Mijn Bonus Box* / *Mijn PLUS* overrides over automated account login unless the user explicitly configures account MCPs.
 
 ---
