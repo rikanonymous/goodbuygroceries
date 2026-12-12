@@ -11,7 +11,7 @@ A metric recipe collection paired with an AI-assisted Dutch grocery haul workflo
    > *"Make sure this will work for me."*
 3. The agent will run the 5-step onboarding runbook in [AGENTS.md](AGENTS.md):
    - **Pre-flight checks**: Checks your OS (macOS, Linux, or Windows), Node.js (≥ 24), Python (≥ 3.10), Docker, existing MCP config, and `.gitignore`.
-   - **Quick interview**: Asks your city/neighborhood (`SUPERMARKET_LOCATION`), nearby supermarkets (`PREFERRED_STORES`), whether to include **Joybuy** for shelf-stable pantry items (`INCLUDE_JOYBUY`), which MCP servers you want, and what pantry staples you already keep in stock (`PANTRY_BASICS`).
+   - **Quick interview**: Asks your city/neighborhood (`SUPERMARKET_LOCATION`), supermarkets (`PREFERRED_STORES`), close-by store branches (`NEARBY_STORES`), minimum savings to justify an extra store stop (`STORE_JUMP_MIN_SAVINGS`), whether to include **Joybuy** for shelf-stable pantry items (`INCLUDE_JOYBUY`), which MCP servers you want, and what pantry staples you already keep in stock (`PANTRY_BASICS`).
    - **Install & configure**: Installs the chosen MCP servers using your machine's real paths, creates your local `.env` from [`.env.template`](.env.template), and updates your MCP client config (`~/.gemini/config/mcp_config.json`, `~/.gemini/settings.json`, `~/.claude.json` / `.mcp.json`, or Claude Desktop's `claude_desktop_config.json`).
    - **Reload & sync**: Guides you through reloading MCP servers, signing into Besparro OAuth, and syncing `nl-supermarkt-mcp`.
    - **Smoke tests**: Verifies every active MCP server, checks store coverage against `.env`, and offers a test haul on a recipe from [`recipes/`](recipes/).
@@ -56,7 +56,7 @@ If you prefer to set up the MCP workflow yourself before running an agent sessio
    ```bash
    cp .env.template .env
    ```
-   Fill in `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS`.
+   Fill in `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `NEARBY_STORES`, `STORE_JUMP_MIN_SAVINGS`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS`.
 5. **Configure your MCP client**:
    - Add `"nl-supermarkt"`, `"open-supermarkets"`, and `"besparro"` using your resolved absolute paths to `~/.gemini/config/mcp_config.json` (Antigravity), `~/.gemini/settings.json` (Gemini CLI), `~/.claude.json` or `.mcp.json` (Claude Code), or `claude_desktop_config.json` (Claude Desktop). See [AGENTS.md § Step 3](AGENTS.md#step-3-install--configure) for exact JSON templates and OS paths.
 6. **Reload & verify**:
@@ -91,7 +91,7 @@ By default, the agent chooses the **most traditional, authentic version** of the
 - **Dutch supermarket achievability** with practical local fallbacks for niche specialty ingredients.
 - **Favorites index**: Ask to favorite a recipe (or add it yourself) to link it from [favorites.md](favorites.md).
 
-Once a recipe is saved, you can ask for a haul anytime (e.g., *"price paella for 4 people this week"*), and the agent will apply your `.env` stores, pantry basics, and 3-way MCP load balancing.
+Once a recipe is saved, you can ask for a haul anytime (e.g., *"price paella for 4 people this week"*). The agent will confirm which long-term pantry items (spices, oils, sauces, etc.) you already have in stock, apply your `.env` close-by stores and `STORE_JUMP_MIN_SAVINGS` threshold, run 3-way MCP load balancing, calculate an optimal shopping route, and deliver a structured **Shopping List Table** grouped by store stop.
 
 ### Secret Hygiene
 

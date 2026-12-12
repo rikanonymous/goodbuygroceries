@@ -60,10 +60,12 @@ Run read-only environment checks before changing anything:
 
 Ask the user these questions before creating/editing `.env` or the MCP config:
 
-1. **Location & nearby supermarkets**:
-   - What city/neighborhood should be set as `SUPERMARKET_LOCATION`?
-   - Which nearby supermarkets (`PREFERRED_STORES`) do they shop at? Valid `besparro` store slugs:
+1. **Location, close-by stores & jump threshold**:
+   - What city/neighborhood (and optional street/postal area) should be set as `SUPERMARKET_LOCATION`?
+   - Which supermarkets (`PREFERRED_STORES`) do they shop at? Valid `besparro` store slugs:
      `albert-heijn`, `plus`, `jumbo`, `lidl`, `aldi`, `dirk`, `hoogvliet`, `vomar`, `dekamarkt`, `poiesz`, `spar`, `coop`, `ekoplaza`, `picnic`.
+   - Which specific stores/branches are **close by** (`NEARBY_STORES`) to their location—ordered from closest/primary store to secondary nearby options (e.g., `"albert-heijn (Almere Poort, 3 min walk), plus (Almere Poort, 5 min walk), lidl (Almere Stad, 10 min bike)"`)—so agents can calculate practical routes? *(If unsure, offer to check nearby branches via `nl-supermarkt:vind_winkels` once configured.)*
+   - What **minimum savings ("jump" amount)** in EUR (`STORE_JUMP_MIN_SAVINGS`, default `"2.00"`) makes it worth making an extra trip/stop to another store instead of consolidating everything at their closest/primary store?
 2. **Joybuy for specialty pantry items**:
    - Should **Joybuy** (`INCLUDE_JOYBUY="true"` / `"false"`) be included as a store option for shelf-stable and specialty pantry items (sauces, spices, rice wines, rock sugar, oils, dry goods)?
 3. **MCP servers to configure**:
@@ -74,7 +76,7 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
    - **Optional personal-account servers (ToS note)**:
      - Unofficial account-authenticated integrations (`albert-heijn-mcp` for 1–2 AH accounts, `Robert-SD/jumbo-mcp` for Jumbo) may conflict with retailer Terms of Service. Mention this clearly and offer gitignored **`personal-deals.md`** (user-pasted / browser-checked *Mijn Bonus Box* & *Mijn PLUS* offers) as the zero-risk alternative. Only configure account MCPs if the user explicitly asks for them.
 4. **Pantry basics in stock**:
-   - Which pantry basics do they usually keep on hand (e.g., neutral oil, olive oil, soy sauce, salt, black pepper, rice, flour, garlic, onions) so future hauls avoid redundant purchases?
+   - Which long-term pantry basics do they usually keep in stock (e.g., neutral oil, olive oil, soy sauce, vinegar, salt, black pepper, spices, rice, flour, sugar, garlic, onions) so future hauls avoid redundant purchases and calculate cleaner routes? *(Agents will also prompt before finalizing a haul if any recipe's long-term items are already in stock.)*
 
 ---
 
@@ -146,7 +148,7 @@ Ask the user these questions before creating/editing `.env` or the MCP config:
 
 3. **Create or update `.env` safely**:
    - If `.env` does not exist yet, copy `.env.template` to `.env`. **Never overwrite an existing `.env` or delete existing secrets.**
-   - Set `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS` from Step 2.
+   - Set `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `NEARBY_STORES`, `STORE_JUMP_MIN_SAVINGS`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS` from Step 2.
    - Only add `AH_ACCOUNT_*_TOKENS_PATH` or `JUMBO_REFRESH_TOKEN` if the user explicitly requested personal-account MCPs.
 
 4. **Update MCP config using resolved OS paths**:
@@ -233,10 +235,10 @@ Once the user confirms they have reloaded MCP servers (and completed Besparro OA
    - **Optional `ah-account-*`**: Only if authenticated and requested, verify `ah_get_member_profile` and `ah_get_personal_offers` (never activate offers without explicit approval).
 
 2. **Ask the user to explicitly confirm**:
-   - **(a) Store coverage & location**: Do `PREFERRED_STORES`, `SUPERMARKET_LOCATION`, and Besparro `storesApplied` match where they actually shop?
+   - **(a) Store coverage, proximity & jump threshold**: Do `PREFERRED_STORES`, `SUPERMARKET_LOCATION`, `NEARBY_STORES`, `STORE_JUMP_MIN_SAVINGS`, and Besparro `storesApplied` match where they actually shop and when an extra stop is worth it?
    - **(b) Joybuy & pantry basics**: Do `INCLUDE_JOYBUY` and `PANTRY_BASICS` reflect their pantry and specialty-item preferences?
    - **(c) Personal deals**: Would they like to paste or maintain *Mijn Bonus Box* / *Mijn PLUS* offers in gitignored `personal-deals.md`?
-   - **(d) End-to-end test haul**: Offer to run a test grocery haul on one recipe from [recipes/](recipes/) to verify 3-way load balancing, unit-price optimization, and cart links end-to-end.
+   - **(d) End-to-end test haul**: Offer to run a test grocery haul on one recipe from [recipes/](recipes/) to verify the long-term pantry check, 3-way load balancing, store-jump threshold, optimal shopping route, Shopping List Table deliverable, and cart links end-to-end.
 
 ---
 
@@ -248,6 +250,7 @@ Follow [rules.md](rules.md) for all recipe and grocery-haul work, optimizing for
 - **Stage 1 — Parallel broad research on dedicated/unlimited servers**: Run broad searches and weekly folder pulls **in parallel** across `nl-supermarkt` (`bekijk_aanbiedingen`, `zoek_producten`, `vergelijk_prijzen`), dedicated store servers if enabled (e.g., `ah-account-*` via `ah_get_bonus_offers` / `ah_search_products`), and batched `open-supermarkets` CLI (`supermarket search --batch - --provider ah --json`) before touching `besparro`.
 - **Stage 2 — Write back to `cache/deals.json`**: Persist newly discovered promos (folder end date) and regular prices (7-day TTL) plus `folders_fetched` so subsequent hauls reuse them.
 - **Stage 3 — `besparro` last, batched once**: Reserve `besparro` for 1–2 final batched calls (`price_text_list`, `optimize_basket`, `get_cart_links`) after Stages 0–2.
+- **Haul flow & deliverable**: Confirm long-term pantry items in stock first, apply `NEARBY_STORES` and `STORE_JUMP_MIN_SAVINGS` to decide store stops and optimal route, and deliver the final result using the **Shopping List Table** template in [rules.md](rules.md).
 - **Personal deals**: Prefer `personal-deals.md` or user-pasted *Mijn Bonus Box* / *Mijn PLUS* overrides over automated account login unless the user explicitly configures account MCPs.
 
 ---

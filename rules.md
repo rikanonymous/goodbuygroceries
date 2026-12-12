@@ -14,7 +14,7 @@ This document defines the directory layout, formatting rules, and templates for 
 ├── personal-deals.md # Optional local personal offers / Bonus Box overrides (gitignored)
 ├── cache/            # Ephemeral local deal/price cache (contents gitignored; see cache/README.md)
 ├── recipes/          # Individual metric recipe Markdown files (kebab-case.md)
-└── .env.template     # Template for SUPERMARKET_LOCATION, PREFERRED_STORES, & optional tokens
+└── .env.template     # Template for location, nearby stores, jump threshold, & optional tokens
 ```
 
 ## Core Rules
@@ -24,7 +24,17 @@ This document defines the directory layout, formatting rules, and templates for 
 - **File Naming**: Save each recipe as a lowercase kebab-case Markdown file inside `recipes/` (for example, `recipes/hong-shao-rou.md`).
 - **Favorites Index (`favorites.md`)**: `favorites.md` is strictly an indexing page. Only list links to the corresponding `.md` files in `recipes/`—do not duplicate ingredient lists or instructions there.
 - **Authenticity & Achievability**: Recipes should be as authentic as possible in ingredients and technique, while remaining achievable using groceries bought from Dutch supermarkets. Where a niche authentic ingredient isn't stocked at a standard Dutch supermarket, note a practical supermarket fallback alongside the authentic item.
-- **Grocery Pricing & Pantry Sourcing**: Read `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS` from `.env` when configured (falling back to **Almere Poort**, `albert-heijn,plus`, and Joybuy enabled if `.env` is not set), and optimize by pack size and unit price (`€/kg`, `€/l`, `€/stuk`). Always apply `.env` store/location overrides explicitly when querying MCP servers. When `INCLUDE_JOYBUY` is enabled, **Joybuy** may also be included for shelf-stable and specialty **pantry items** (e.g., sauces, spices, rice wines, rock sugar, oils, dry goods). Skip or confirm items listed in `PANTRY_BASICS` so the user doesn't buy duplicates already in stock.
+- **Grocery Pricing & Pantry Sourcing**: Read `SUPERMARKET_LOCATION`, `PREFERRED_STORES`, `NEARBY_STORES`, `STORE_JUMP_MIN_SAVINGS`, `INCLUDE_JOYBUY`, and `PANTRY_BASICS` from `.env` when configured (falling back to **Almere Poort**, `albert-heijn,plus`, `€2.00` jump threshold, and Joybuy enabled if `.env` is not set), and optimize by pack size and unit price (`€/kg`, `€/l`, `€/stuk`). Always apply `.env` store/location overrides explicitly when querying MCP servers. When `INCLUDE_JOYBUY` is enabled, **Joybuy** may also be included for shelf-stable and specialty **pantry items** (e.g., sauces, spices, rice wines, rock sugar, oils, dry goods).
+- **Long-Term Pantry Item Pre-Check (Prompt Before Route Calculation)**:
+  - Before finalizing a basket, applying store-jump logic, or calculating an optimal shopping route, scan all recipe ingredients for **long-term / shelf-stable items** (e.g., spices, dried herbs, cooking oils, vinegars, soy/fish/oyster sauces, salt, pepper, sugar, rock sugar, flour, cornstarch, rice, dry pasta, stock cubes, condiments).
+  - Unless the user already stated what they have on hand in the current request, **prompt the user first** with a brief checklist of those long-term items (both any matching `PANTRY_BASICS` and other long-term items required by the recipe) asking which ones are **already in stock at home**.
+  - Exclude confirmed-in-stock items before optimizing stores and routes so the user never gets sent to an extra store (or Joybuy) for something already in the cupboard, and offer to save newly confirmed staples into `.env` `PANTRY_BASICS`.
+- **Close-By Stores, Store-Jump Threshold & Optimal Route**:
+  - Prioritize stores in `.env` `NEARBY_STORES` and `PREFERRED_STORES` (if `NEARBY_STORES` is empty, check close-by branches via `nl-supermarkt:vind_winkels` for `SUPERMARKET_LOCATION` or ask the user which branches are closest).
+  - Apply `.env` `STORE_JUMP_MIN_SAVINGS` (default `€2.00` if unset): compare the cost of consolidating items into the user's closest/primary store(s) against adding an extra store stop. **Only recommend "jumping" to an additional store if the net savings from that extra stop meet or exceed `STORE_JUMP_MIN_SAVINGS`** (unless a required item is unavailable at the closer store). When savings are below `STORE_JUMP_MIN_SAVINGS`, consolidate those items into the primary/closest store and note the skipped jump and minor price difference.
+  - Calculate the **optimal shopping route** across the surviving stops using `NEARBY_STORES` proximity and `nl-supermarkt:plan_winkelroute` (when `nl-supermarkt` is available), ordering stops cleanly (shortest practical loop from `SUPERMARKET_LOCATION`, keeping chilled/frozen items toward the end when practical).
+- **Mandatory Shopping List Table Deliverable**:
+  - Every grocery haul **must** conclude with the standardized **Shopping List Table** deliverable (see [Grocery Haul Shopping List Deliverable](#grocery-haul-shopping-list-deliverable)), grouped/sorted by **optimal route stop** so the user can immediately see **where to go for what products**, followed by the route/store totals, skipped jumps (`< STORE_JUMP_MIN_SAVINGS`), confirmed-in-stock pantry items omitted, and cart links.
 - **Minimum-Latency MCP Workload Division & Local Cache (`cache/`)**:
   Optimize every grocery haul or deal-research task for **minimum loading time** and **minimal `besparro` calls** by strictly following this 4-stage order:
   - **Stage 0 — `cache/` First (0 network latency)**:
@@ -73,4 +83,24 @@ This document defines the directory layout, formatting rules, and templates for 
 # Favorite Recipes
 
 - [<Recipe Name>](recipes/<recipe-name>.md)
+```
+
+### Grocery Haul Shopping List Deliverable
+
+Every grocery haul must output this structured table ordered by **optimal route stop**, followed by the route and totals summary:
+
+```markdown
+## Shopping List (Optimal Route Order)
+
+| Stop | Store (Branch / Proximity) | Product & Pack Size | Qty Needed | Price (Unit Price) | Promo / Valid Until / Card | Notes |
+| :---: | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | Albert Heijn (Almere Poort · 3 min walk) | AH Halfvolle melk (1 l) | 1× (recipe: 500 ml) | €1.19 (€1.19/l) | Bonus 25% · valid until 2026-12-13 | — |
+| 2 | PLUS (Almere Poort · 5 min walk) | PLUS Verse Koriander (15 g) | 1× (15 g) | €1.49 (€99.33/kg) | — | Consolidated (+€0.20 vs. Lidl; below €2.00 jump) |
+
+### Route & Haul Summary
+- **Optimal Route**: Stop 1: `<Store 1>` → Stop 2: `<Store 2>` *(via `NEARBY_STORES` / `plan_winkelroute`)*
+- **Store Subtotals & Grand Total**: `<Store 1>: €XX.XX` · `<Store 2>: €XX.XX` · **Total: €XX.XX** *(est. €X.XX saved vs. single-store baseline)*
+- **Skipped Store Jumps (`< STORE_JUMP_MIN_SAVINGS`)**: `<Store>`: would save €X.XX (below €X.XX threshold) → consolidated into `<Primary Store>` *(or "None")*
+- **Already In Stock (Skipped)**: `<Confirmed long-term pantry items excluded>` *(or "None")*
+- **Cart Links**: `<besparro get_cart_links URLs when applicable>`
 ```
